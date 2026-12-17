@@ -88,6 +88,9 @@ fun FridgePage() {
     val context = LocalContext.current
     val shelfLifeRepository = remember(context) { ShelfLifeRepository(context) }
     val foodData by foodViewModel.allFood.collectAsState()
+    val storageLocations by foodViewModel.allLocations.collectAsState()
+    val locationOptions =
+        if (storageLocations.isEmpty()) StorageLocationEntity.DEFAULT_LOCATIONS else storageLocations
     val foodList = foodData.map { food ->
         Food(
             food.id,
@@ -108,10 +111,8 @@ fun FridgePage() {
     val scope = rememberCoroutineScope()
     var shelf by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("冷藏室") }
+    var locationHint by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("全部") }
-    var locationFilter by remember {
-        mutableStateOf("全部")
-    }
     var message by remember { mutableStateOf("") }
     var editingFood by remember { mutableStateOf<Food?>(null) }
 
@@ -140,12 +141,7 @@ fun FridgePage() {
             else -> true
         }
 
-        val matchLocation = when (locationFilter) {
-            "全部" -> true
-            else -> item.location == locationFilter
-        }
-
-        matchStatus && matchLocation
+        matchStatus
     }
 // 按照剩余保质期排序
     val sortedList = filteredList.sortedBy {
@@ -283,7 +279,10 @@ fun FridgePage() {
             // 输入食材名称
             OutlinedTextField(
                 value = name,
-                onValueChange = { name = it },
+                onValueChange = {
+                    name = it
+                    locationHint = ""
+                },
                 label = { Text("食材名称") },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -349,53 +348,85 @@ fun FridgePage() {
 
             Spacer(modifier = Modifier.height(8.dp))
 // 添加食材
-            Text(
-                text = "选择存放位置："
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
             Row(
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
-                    onClick = { location = "冷藏室" },
-                    modifier = Modifier.weight(1f),
-                    colors = mintButtonColors
+                Text(
+                    text = "选择存放位置："
+                )
+                TextButton(
+                    onClick = {
+                        if (name.isBlank()) {
+                            locationHint = "请先输入食材名称，再使用智能推荐"
+                        } else {
+                            val recommendation = LocationAdvisor.recommend(
+                                foodName = name,
+                                locations = locationOptions,
+                                foods = foodData,
+                                excludeFoodId = editingFood?.id
+                            )
+                            if (recommendation == null) {
+                                locationHint = "暂时没有可用的存放位置"
+                            } else {
+                                location = recommendation.location.name
+                                val capacityText =
+                                    "${recommendation.occupancy}/${recommendation.location.capacity} 种"
+                                locationHint = buildString {
+                                    append("建议放在 ${recommendation.location.name}：")
+                                    append(recommendation.reason)
+                                    append("（已放 $capacityText")
+                                    if (recommendation.isFull) {
+                                        append("，已满，建议调整容量或先移出食材")
+                                    }
+                                    append("）")
+                                }
+                            }
+                        }
+                    }
                 ) {
-                    Text(if (location == "冷藏室") "✓ 冷藏室" else "冷藏室")
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Button(
-                    onClick = { location = "冷冻室" },
-                    modifier = Modifier.weight(1f),
-                    colors = mintButtonColors
-                ) {
-                    Text(if (location == "冷冻室") "✓ 冷冻室" else "冷冻室")
+                    Text("✨ 智能推荐位置")
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Button(
-                    onClick = { location = "冰箱门架" },
-                    modifier = Modifier.weight(1f),
-                    colors = mintButtonColors
-                ) {
-                    Text(if (location == "冰箱门架") "✓ 冰箱门架" else "冰箱门架")
-                }
+            if (locationHint.isNotEmpty()) {
+                Text(
+                    text = locationHint,
+                    color = Color(0xFF0277BD),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+            }
 
-                Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-                Button(
-                    onClick = { location = "果蔬区" },
-                    modifier = Modifier.weight(1f),
-                    colors = mintButtonColors
+            locationOptions.chunked(2).forEach { rowLocations ->
+                Row(
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (location == "果蔬区") "✓ 果蔬区" else "果蔬区")
+                    rowLocations.forEachIndexed { index, storageLocation ->
+                        Button(
+                            onClick = {
+                                location = storageLocation.name
+                                locationHint = ""
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = mintButtonColors
+                        ) {
+                            Text(
+                                if (location == storageLocation.name) {
+                                    "✓ ${storageLocation.name}"
+                                } else {
+                                    storageLocation.name
+                                }
+                            )
+                        }
+
+                        if (index < rowLocations.size - 1) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                    }
                 }
             }
 
@@ -453,6 +484,8 @@ fun FridgePage() {
                             name = ""
                             countStr = ""
                             shelf = ""
+                            locationHint = ""
+                            shelfQueryMessage = ""
                             editingFood = null
                         }
                     }
@@ -478,6 +511,7 @@ fun FridgePage() {
                         name = ""
                         countStr = ""
                         shelf = ""
+                        locationHint = ""
                         editingFood = null
                         message = "已取消修改"
                     },
@@ -630,6 +664,7 @@ fun FridgePage() {
                                     name = food.name
                                     countStr = food.count.toString()
                                     shelf = food.shelfLife
+                                    locationHint = ""
                                     message = "正在修改：${food.name}"
                                 },
                                 colors = mintButtonColors,
@@ -643,120 +678,26 @@ fun FridgePage() {
             }
             // 原来的食材管理代码到这里结束
         }
-        // 过期提醒页面
+        // 位置管理页面
         if (selectedPage == 2) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp)
-            ) {
-                Text(
-                    text = "📍 比奇堡冰箱位置管理",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = Color(0xFF0277BD)
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Text("选择存放位置：")
-
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    listOf("全部", "冷藏室", "冷冻室").forEach { place ->
-                        Button(
-                            onClick = { locationFilter = place },
-                            modifier = Modifier.weight(1f),
-                            colors = mintButtonColors
-                        ) {
-                            Text(
-                                if (locationFilter == place) "✓ $place"
-                                else place
-                            )
-                        }
-                    }
+            LocationManagementScreen(
+                locations = locationOptions,
+                foods = foodList,
+                onUpdateCapacity = { locationName, capacity ->
+                    foodViewModel.updateLocationCapacity(locationName, capacity)
+                },
+                onMoveFood = { food, newLocation ->
+                    foodViewModel.update(
+                        FoodEntity(
+                            food.id,
+                            food.name,
+                            food.count,
+                            food.shelfLife,
+                            newLocation
+                        )
+                    )
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    listOf("冰箱门架", "果蔬区").forEach { place ->
-                        Button(
-                            onClick = { locationFilter = place },
-                            modifier = Modifier.weight(1f),
-                            colors = mintButtonColors
-                        ) {
-                            Text(
-                                if (locationFilter == place) "✓ $place"
-                                else place
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                val locationList = if (locationFilter == "全部") {
-                    foodList
-                } else {
-                    foodList.filter { it.location == locationFilter }
-                }
-
-                Text("当前食材：${locationList.size} 种")
-
-                LazyColumn(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                ) {
-                    items(items = locationList) { food ->
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 5.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = Color(0xFFFFF8D6)
-                            )
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp)
-                            ) {
-                                Text("食材名称：${food.name}")
-                                Text("数量：${food.count}")
-                                Text("📍 存放位置：${food.location}")
-                                Text("保质期：${food.shelfLife}")
-
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                Button(
-                                    onClick = {
-                                        val newLocation = when (food.location) {
-                                            "冷藏室" -> "冷冻室"
-                                            "冷冻室" -> "冰箱门架"
-                                            "冰箱门架" -> "果蔬区"
-                                            else -> "冷藏室"
-                                        }
-
-                                        foodViewModel.update(
-                                            FoodEntity(
-                                                food.id,
-                                                food.name,
-                                                food.count,
-                                                food.shelfLife,
-                                                newLocation
-                                            )
-                                        )
-                                    },
-                                    colors = mintButtonColors,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text("修改存放位置")
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            )
         }
         if (selectedPage != 1) {
             Spacer(modifier = Modifier.weight(1f))
