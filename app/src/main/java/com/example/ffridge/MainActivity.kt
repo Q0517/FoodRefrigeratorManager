@@ -1,24 +1,21 @@
 
 package com.example.ffridge
 
-import java.time.LocalDate
-import java.time.temporal.ChronoUnit
-import java.time.format.DateTimeFormatter
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
@@ -28,12 +25,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.foundation.background
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.collectAsState
-import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -91,6 +85,8 @@ fun FridgePage() {
 
     var selectedPage by remember { mutableStateOf(0) }
     val foodViewModel: FoodViewModel = viewModel()
+    val context = LocalContext.current
+    val shelfLifeRepository = remember(context) { ShelfLifeRepository(context) }
     val foodData by foodViewModel.allFood.collectAsState()
     val foodList = foodData.map { food ->
         Food(
@@ -104,6 +100,12 @@ fun FridgePage() {
 
     var name by remember { mutableStateOf("") }
     var countStr by remember { mutableStateOf("") }
+    // 联网查询状态
+    var isQueryingShelf by remember { mutableStateOf(false) }
+    var shelfQueryMessage by remember { mutableStateOf("") }
+
+// 启动协程，用于执行联网查询
+    val scope = rememberCoroutineScope()
     var shelf by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("冷藏室") }
     var filter by remember { mutableStateOf("全部") }
@@ -297,6 +299,42 @@ fun FridgePage() {
                     .fillMaxWidth()
                     .height(55.dp)
             )
+            Button(
+                onClick = {
+                    if (name.isBlank()) {
+                        shelfQueryMessage = "请先输入食材名称"
+                    } else {
+                        scope.launch {
+                            isQueryingShelf = true
+                            shelfQueryMessage = "正在联网查询..."
+
+                            try {
+                                val result = shelfLifeRepository.query(name.trim(), location)
+                                shelf = result.date ?: ""
+                                shelfQueryMessage = result.message
+                            } catch (e: Exception) {
+                                shelf = ""
+                                shelfQueryMessage = "联网查询失败，请检查网络后重试"
+                            } finally {
+                                isQueryingShelf = false
+                            }
+                        }
+                    }
+                },
+                enabled = !isQueryingShelf,
+                modifier = Modifier.fillMaxWidth(),
+                colors = mintButtonColors
+            ) {
+                Text(if (isQueryingShelf) "正在查询..." else "🌐 联网查询保质期")
+            }
+
+            if (shelfQueryMessage.isNotEmpty()) {
+                Text(
+                    text = shelfQueryMessage,
+                    color = Color(0xFF0277BD),
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
             Spacer(modifier = Modifier.height(8.dp))
 
             // 输入保质期
