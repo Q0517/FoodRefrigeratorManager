@@ -257,19 +257,19 @@ fun FridgePage() {
                 }
 
                 TextButton(
-                    onClick = { filter = "全部" },
+                    onClick = { filter = "已过期" },
                 ) {
                     Text("已过期")
                 }
 
                 TextButton(
-                    onClick = { filter = "全部" },
+                    onClick = { filter = "即将过期" },
                 ) {
                     Text("即将过期")
                 }
 
                 TextButton(
-                    onClick = { filter = "全部" },
+                    onClick = { filter = "正常" },
                 ) {
                     Text("正常")
                 }
