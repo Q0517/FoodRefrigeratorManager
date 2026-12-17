@@ -680,26 +680,32 @@ fun FridgePage() {
         }
         // 位置管理页面
         if (selectedPage == 2) {
-            LocationManagementScreen(
-                locations = locationOptions,
-                foods = foodList,
-                onUpdateCapacity = { locationName, capacity ->
-                    foodViewModel.updateLocationCapacity(locationName, capacity)
-                },
-                onMoveFood = { food, newLocation ->
-                    foodViewModel.update(
-                        FoodEntity(
-                            food.id,
-                            food.name,
-                            food.count,
-                            food.shelfLife,
-                            newLocation
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                LocationManagementScreen(
+                    locations = locationOptions,
+                    foods = foodList,
+                    onUpdateCapacity = { locationName, capacity ->
+                        foodViewModel.updateLocationCapacity(locationName, capacity)
+                    },
+                    onMoveFood = { food, newLocation ->
+                        foodViewModel.update(
+                            FoodEntity(
+                                food.id,
+                                food.name,
+                                food.count,
+                                food.shelfLife,
+                                newLocation
+                            )
                         )
-                    )
-                }
-            )
+                    }
+                )
+            }
         }
-        if (selectedPage != 1) {
+        if (selectedPage == 0 || selectedPage == 3) {
             Spacer(modifier = Modifier.weight(1f))
         }
         // 我的页面
