@@ -28,6 +28,8 @@
         <activity
             android:name=".companion.dashboard.DashboardActivity"
             android:exported="true"
+            android:icon="@mipmap/ic_dashboard_launcher"
+            android:roundIcon="@mipmap/ic_dashboard_launcher_round"
             android:label="@string/dashboard_app_name"
             android:theme="@style/Theme.FoodRefrigeratorManager">
             <intent-filter>

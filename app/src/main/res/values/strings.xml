@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">FoodRefrigeratorManager</string>
-    <string name="dashboard_app_name">冰箱数据看板</string>
+    <string name="app_name">冰箱管家</string>
+    <string name="dashboard_app_name">数据看板</string>
 </resources>
