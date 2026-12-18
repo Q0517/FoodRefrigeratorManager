@@ -6,6 +6,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -70,6 +72,8 @@ fun FridgePage() {
     var filter by remember { mutableStateOf("全部") }
     var message by remember { mutableStateOf("") }
     var editingFood by remember { mutableStateOf<Food?>(null) }
+    // 食材页在“添加/修改表单”和“食材列表”之间切换，避免表单长期占满下方空间
+    var showForm by remember { mutableStateOf(false) }
 
     // 统计各种状态的数量
     val expiredCount = foodList.count {
@@ -231,8 +235,71 @@ fun FridgePage() {
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-            // 输入食材名称
-            OutlinedTextField(
+
+            if (!showForm) {
+                Button(
+                    onClick = {
+                        name = ""
+                        countStr = ""
+                        shelf = ""
+                        locationHint = ""
+                        shelfQueryMessage = ""
+                        editingFood = null
+                        message = ""
+                        showForm = true
+                    },
+                    colors = mintButtonColors,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("➕ 添加食材")
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (editingFood == null) "添加食材" else "修改食材",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color(0xFF0277BD)
+                    )
+                    TextButton(
+                        onClick = {
+                            showForm = false
+                            name = ""
+                            countStr = ""
+                            shelf = ""
+                            locationHint = ""
+                            shelfQueryMessage = ""
+                            editingFood = null
+                            message = ""
+                        }
+                    ) {
+                        Text("返回列表")
+                    }
+                }
+            }
+
+            if (message.isNotEmpty()) {
+                Text(
+                    text = message,
+                    color = Color.Red,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            if (showForm) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    // 输入食材名称
+                    OutlinedTextField(
                 value = name,
                 onValueChange = {
                     name = it
@@ -442,6 +509,7 @@ fun FridgePage() {
                             locationHint = ""
                             shelfQueryMessage = ""
                             editingFood = null
+                            showForm = false
                         }
                     }
                 },
@@ -451,40 +519,38 @@ fun FridgePage() {
             ) {
                 Text(if (editingFood == null) "添加食材" else "保存修改")
             }
-            Text(
-                text = message,
-                color = Color.Red
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            if (editingFood != null) {
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Button(
-                    onClick = {
-                        name = ""
-                        countStr = ""
-                        shelf = ""
-                        locationHint = ""
-                        editingFood = null
-                        message = "已取消修改"
-                    },
-                    colors = mintButtonColors,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("取消修改")
+            Spacer(modifier = Modifier.height(16.dp))
                 }
-            }
+            } else {
+                // 显示食材列表及过期状态
+                // 按存放位置筛选
 
-            // 显示食材列表及过期状态
-// 按存放位置筛选
-
-            LazyColumn(
+                LazyColumn(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
             ) {
+                if (sortedList.isEmpty()) {
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 40.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = if (foodList.isEmpty()) "🧊 还没有食材" else "当前筛选条件下没有食材",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color(0xFF0277BD)
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = if (foodList.isEmpty()) "点击上方「添加食材」开始记录" else "换一个筛选条件试试",
+                                color = Color.Gray
+                            )
+                        }
+                    }
+                }
                 items(items = sortedList) { food ->
 
                     val days = getRemainingDays(food.shelfLife)
@@ -621,6 +687,7 @@ fun FridgePage() {
                                     shelf = food.shelfLife
                                     locationHint = ""
                                     message = "正在修改：${food.name}"
+                                    showForm = true
                                 },
                                 colors = mintButtonColors,
                                 modifier = Modifier.fillMaxWidth()
@@ -630,6 +697,7 @@ fun FridgePage() {
                         }
                     }
                 }
+            }
             }
             // 原来的食材管理代码到这里结束
         }
