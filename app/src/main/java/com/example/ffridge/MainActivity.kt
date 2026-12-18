@@ -701,7 +701,7 @@ fun FridgePage() {
                         Spacer(modifier = Modifier.height(16.dp))
                         Text("🎨 主题：海绵宝宝")
                         Spacer(modifier = Modifier.height(16.dp))
-                        Text("📱 版本：1.0")
+                        Text("📱 版本：1.1")
                     }
                 }
 
