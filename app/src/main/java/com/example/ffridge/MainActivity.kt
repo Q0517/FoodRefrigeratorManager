@@ -1,6 +1,7 @@
 
 package com.example.ffridge
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.launch
+import com.example.ffridge.companion.dashboard.DashboardActivity
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -701,6 +703,18 @@ fun FridgePage() {
                         Spacer(modifier = Modifier.height(16.dp))
                         Text("📱 版本：1.0")
                     }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Button(
+                    onClick = {
+                        context.startActivity(Intent(context, DashboardActivity::class.java))
+                    },
+                    colors = mintButtonColors,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("📊 打开数据看板（P2 伴生模块）")
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))
