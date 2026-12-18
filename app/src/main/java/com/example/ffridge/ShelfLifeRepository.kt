@@ -471,7 +471,7 @@ class ShelfLifeRepository(context: Context) {
     }
 
     private fun expiryDate(days: Int): String {
-        // 与 MainActivity 中 getRemainingDays() 的日期计算保持一致，统一使用 UTC 日期。
+        // 与 FoodDateUtils.kt 中 getRemainingDays() 的日期计算保持一致，统一使用 UTC 日期。
         val utc = TimeZone.getTimeZone("UTC")
         val calendar = Calendar.getInstance(utc)
         calendar.add(Calendar.DAY_OF_YEAR, days)
