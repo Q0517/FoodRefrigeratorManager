@@ -1,4 +1,4 @@
-﻿
+
 package com.example.ffridge
 
 import android.content.Context
@@ -23,7 +23,7 @@ abstract class FoodDatabase : RoomDatabase() {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
-                    "ALTER TABLE food_table ADD COLUMN location TEXT NOT NULL DEFAULT '鍐疯棌瀹?"
+                    "ALTER TABLE food_table ADD COLUMN location TEXT NOT NULL DEFAULT '冷藏室'"
                 )
             }
         }
