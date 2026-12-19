@@ -15,6 +15,10 @@ interface FoodDao {
     @Query("SELECT * FROM food_table")
     fun getAllFood(): Flow<List<FoodEntity>>
 
+    // 提醒任务使用的一次性查询
+    @Query("SELECT * FROM food_table")
+    suspend fun getAllFoodOnce(): List<FoodEntity>
+
     // 添加食材
     @Insert
     suspend fun insertFood(food: FoodEntity)

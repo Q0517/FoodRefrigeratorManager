@@ -1,10 +1,14 @@
 
 package com.example.ffridge
 
+import android.Manifest
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +30,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.launch
 import com.example.ffridge.companion.dashboard.DashboardActivity
+import com.example.ffridge.reminder.ExpiryReminderNotifier
+import com.example.ffridge.reminder.ExpiryReminderScheduler
+import com.example.ffridge.reminder.ReminderPreferences
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,6 +81,42 @@ fun FridgePage() {
     var editingFood by remember { mutableStateOf<Food?>(null) }
     // 食材页在“添加/修改表单”和“食材列表”之间切换，避免表单长期占满下方空间
     var showForm by remember { mutableStateOf(false) }
+
+    // 每日过期提醒：开关状态、通知权限和操作提示
+    var remindersEnabled by remember { mutableStateOf(ReminderPreferences.isEnabled(context)) }
+    var notificationPermissionGranted by remember {
+        mutableStateOf(ExpiryReminderNotifier.hasPermission(context))
+    }
+    var reminderStatus by remember { mutableStateOf("") }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        notificationPermissionGranted = granted
+        if (granted) {
+            ReminderPreferences.setEnabled(context, true)
+            remindersEnabled = true
+            ExpiryReminderScheduler.schedule(context)
+            reminderStatus = "提醒已开启"
+        } else {
+            ReminderPreferences.setEnabled(context, false)
+            remindersEnabled = false
+            ExpiryReminderScheduler.cancel(context)
+            ExpiryReminderNotifier.cancel(context)
+            reminderStatus = "未授予通知权限，已改为 App 内提醒"
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (remindersEnabled) {
+            ExpiryReminderScheduler.schedule(context)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            remindersEnabled && !notificationPermissionGranted
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     // 统计各种状态的数量
     val expiredCount = foodList.count {
@@ -143,6 +186,36 @@ fun FridgePage() {
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
+
+                // 没有通知权限或通知被系统关闭时，首页仍然用卡片做 App 内提醒
+                if (expiredCount + soonCount > 0) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color(0xFFFFE0B2)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "🔔 有 ${expiredCount + soonCount} 种食材需要处理",
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "已过期 ${expiredCount} 种，即将过期 ${soonCount} 种",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            TextButton(onClick = { selectedPage = 1 }) {
+                                Text("去处理")
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -728,7 +801,7 @@ fun FridgePage() {
                 )
             }
         }
-        if (selectedPage == 0 || selectedPage == 3) {
+        if (selectedPage == 0) {
             Spacer(modifier = Modifier.weight(1f))
         }
         // 我的页面
@@ -736,7 +809,9 @@ fun FridgePage() {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .weight(1f)
+                    .padding(16.dp)
+                    .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Spacer(modifier = Modifier.height(30.dp))
@@ -769,7 +844,129 @@ fun FridgePage() {
                         Spacer(modifier = Modifier.height(16.dp))
                         Text("🎨 主题：海绵宝宝")
                         Spacer(modifier = Modifier.height(16.dp))
-                        Text("📱 版本：1.1")
+                        Text("📱 版本：1.2")
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color(0xFFFFF1D6)
+                    )
+                ) {
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "🔔 每日食材提醒",
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = when {
+                                        remindersEnabled && notificationPermissionGranted ->
+                                            "已开启，每天检查已过期和 3 天内到期的食材"
+                                        remindersEnabled ->
+                                            "通知权限未开启，点击开关重新授权"
+                                        else -> "已关闭，开启后每天检查一次"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color(0xFF6B4E00)
+                                )
+                            }
+                            Switch(
+                                checked = remindersEnabled,
+                                onCheckedChange = { wantEnabled ->
+                                    if (wantEnabled) {
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                            !notificationPermissionGranted
+                                        ) {
+                                            reminderStatus = "请在系统弹窗中允许通知权限"
+                                            notificationPermissionLauncher.launch(
+                                                Manifest.permission.POST_NOTIFICATIONS
+                                            )
+                                        } else {
+                                            ReminderPreferences.setEnabled(context, true)
+                                            remindersEnabled = true
+                                            ExpiryReminderScheduler.schedule(context)
+                                            reminderStatus = "提醒已开启"
+                                        }
+                                    } else {
+                                        ReminderPreferences.setEnabled(context, false)
+                                        remindersEnabled = false
+                                        ExpiryReminderScheduler.cancel(context)
+                                        ExpiryReminderNotifier.cancel(context)
+                                        reminderStatus = "提醒已关闭"
+                                    }
+                                }
+                            )
+                        }
+
+                        if (remindersEnabled && !notificationPermissionGranted) {
+                            TextButton(
+                                onClick = {
+                                    notificationPermissionLauncher.launch(
+                                        Manifest.permission.POST_NOTIFICATIONS
+                                    )
+                                }
+                            ) {
+                                Text("授权通知权限")
+                            }
+                        }
+
+                        if (remindersEnabled) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TextButton(
+                                    onClick = {
+                                        if (!ExpiryReminderNotifier.canPostNotifications(context)) {
+                                            reminderStatus = if (
+                                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                                !ExpiryReminderNotifier.hasPermission(context)
+                                            ) {
+                                                "请先授予通知权限"
+                                            } else {
+                                                "系统通知已关闭，请在设置中开启"
+                                            }
+                                        } else {
+                                            scope.launch {
+                                                val summary =
+                                                    ExpiryReminderNotifier.notifyIfNeeded(context)
+                                                reminderStatus = if (summary.hasDueFoods) {
+                                                    "已发送提醒：${summary.shortText()}"
+                                                } else {
+                                                    "当前没有已过期或 3 天内到期的食材"
+                                                }
+                                            }
+                                        }
+                                    }
+                                ) {
+                                    Text("立即检查")
+                                }
+                                if (reminderStatus.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = reminderStatus,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color(0xFF0277BD)
+                                    )
+                                }
+                            }
+                        } else if (reminderStatus.isNotEmpty()) {
+                            Text(
+                                text = reminderStatus,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF0277BD)
+                            )
+                        }
                     }
                 }
 
